@@ -16,6 +16,52 @@ class AddCommandTest(ShelfTestCase):
 
 
 class ListCommandTest(ShelfTestCase):
+    def test_list_filters_each_status_preserving_format_and_order(self):
+        for status in ("reading", "done", "to-read", "reading", "to-read", "done"):
+            self.shelf("add", "Dune", "Frank Herbert", "--status", status)
+        original_data = self.shelf_path.read_bytes()
+
+        for status, ids in (("to-read", (3, 5)), ("reading", (1, 4)), ("done", (2, 6))):
+            with self.subTest(status=status):
+                result = self.shelf("list", "--status", status)
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stderr, "")
+                self.assertEqual(result.stdout.splitlines(), [
+                    f"#{book_id} [{status}] Dune by Frank Herbert" for book_id in ids
+                ])
+                self.assertEqual(self.shelf_path.read_bytes(), original_data)
+
+    def test_no_matching_books_reports_the_requested_status(self):
+        for status in ("to-read", "reading", "done"):
+            with self.subTest(status=status):
+                other_status = "done" if status != "done" else "reading"
+                self.shelf("add", "Dune", "Frank Herbert", "--status", other_status)
+                result = self.shelf("list", "--status", status)
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, f"No books with status {status}.\n")
+                self.assertEqual(result.stderr, "")
+                self.shelf_path.unlink()
+
+    def test_filtering_an_empty_shelf_reports_no_matches(self):
+        for status in ("to-read", "reading", "done"):
+            with self.subTest(status=status):
+                result = self.shelf("list", "--status", status)
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, f"No books with status {status}.\n")
+                self.assertEqual(result.stderr, "")
+
+    def test_invalid_status_is_a_usage_error_listing_valid_values(self):
+        result = self.shelf("list", "--status", "invalid")
+
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("invalid choice", result.stderr)
+        for status in ("to-read", "reading", "done"):
+            self.assertIn(status, result.stderr)
+
     def test_an_empty_shelf_explains_how_to_add_a_book(self):
         result = self.shelf("list")
 
