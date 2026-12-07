@@ -38,6 +38,7 @@ class ShelfTestCase(unittest.TestCase):
             [sys.executable, "-m", "shelf", *args],
             cwd=self.home,
             env=env,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             check=False,
